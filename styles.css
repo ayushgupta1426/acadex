@@ -154,6 +154,7 @@ body {
 body {
   font-family: var(--font-sans);
   background:
+    radial-gradient(600px circle at var(--mx, 50%) var(--my, 20%), rgba(194, 158, 83, 0.14), transparent 55%),
     radial-gradient(circle at 12% 0%, rgba(194, 158, 83, 0.09), transparent 40%),
     radial-gradient(circle at 88% 12%, rgba(38, 86, 199, 0.06), transparent 36%),
     var(--ivory);
