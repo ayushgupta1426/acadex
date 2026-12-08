@@ -1,1 +1,0 @@
-# Acadex uses Python 3 standard library only (no external packages required)
