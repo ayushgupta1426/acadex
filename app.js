@@ -760,3 +760,7 @@ drawerClose.addEventListener("click", closeDrawer);
 backdrop.addEventListener("click", closeDrawer);
 window.addEventListener("hashchange", render);
 window.addEventListener("DOMContentLoaded", render);
+window.addEventListener("mousemove", (e) => {
+  document.body.style.setProperty("--mx", `${e.clientX}px`);
+  document.body.style.setProperty("--my", `${e.clientY}px`);
+});
