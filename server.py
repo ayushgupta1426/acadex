@@ -167,11 +167,15 @@ def send_otp_email(to_email: str, code: str) -> bool:
         "This code expires in 10 minutes. Do not share it with anyone."
     )
 
-    with smtplib.SMTP(host, port, timeout=10) as server:
-        server.starttls()
-        server.login(user, password)
-        server.send_message(msg)
-    return True
+    try:
+        with smtplib.SMTP(host, port, timeout=8) as server:
+            server.starttls()
+            server.login(user, password)
+            server.send_message(msg)
+        return True
+    except Exception as err:
+        print(f"[ACADEX 2FA] SMTP failed ({err}); falling back to console/hint for {to_email}: {code}")
+        return False
 
 
 def log_audit(conn, user_id: int | None, action: str, details: str = ""):
