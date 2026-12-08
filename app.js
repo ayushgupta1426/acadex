@@ -1,6 +1,25 @@
 const DB_KEY = "acadex_vercel_db_v1";
 const TOKEN_KEY = "acadex_auth_token";
 const ROLE_KEY = "acadex_auth_role";
+const THEME_KEY = "acadex_theme";
+
+const THEMES = [
+  { id: "classic", name: "Classic Ivory & Navy", swatch: "linear-gradient(135deg, #0c1f3d 50%, #c29e53 50%)" },
+  { id: "midnight", name: "Midnight Obsidian", swatch: "linear-gradient(135deg, #0b1120 50%, #38bdf8 50%)" },
+  { id: "emerald", name: "Emerald Academic", swatch: "linear-gradient(135deg, #0d3b2e 50%, #c9a24d 50%)" },
+  { id: "plum", name: "Royal Plum", swatch: "linear-gradient(135deg, #2e1065 50%, #d97706 50%)" }
+];
+
+function applyTheme(themeId) {
+  if (themeId === "classic") {
+    document.documentElement.removeAttribute("data-theme");
+  } else {
+    document.documentElement.setAttribute("data-theme", themeId);
+  }
+  localStorage.setItem(THEME_KEY, themeId);
+}
+
+applyTheme(localStorage.getItem(THEME_KEY) || "classic");
 
 function loadDB() {
   const raw = localStorage.getItem(DB_KEY);
@@ -377,8 +396,21 @@ function renderHelp() {
 
 function renderSettings() {
   const isLarge = document.body.classList.contains("large-text");
+  const currentTheme = localStorage.getItem(THEME_KEY) || "classic";
   return `
-    ${subviewHeader("Settings", "Customize your display preferences.")}
+    ${subviewHeader("Settings & Themes", "Customize your visual theme and display preferences.")}
+    <div class="panel">
+      <h3>App Theme</h3>
+      <div class="theme-grid">
+        ${THEMES.map(
+          (t) => `
+          <button class="theme-option ${currentTheme === t.id ? "active" : ""}" data-theme-pick="${t.id}">
+            <span class="theme-swatch" style="background: ${t.swatch};"></span>
+            <span>${t.name}</span>
+          </button>`
+        ).join("")}
+      </div>
+    </div>
     <div class="panel">
       <div class="list-row">
         <div><strong>Large Text Mode</strong><div class="muted-xs">Increase base font size</div></div>
@@ -706,6 +738,15 @@ function bindEvents() {
       render();
     };
   }
+
+  document.querySelectorAll("[data-theme-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-theme-pick");
+      applyTheme(id);
+      showToast("Theme updated");
+      render();
+    });
+  });
 }
 
 const drawer = document.getElementById("drawer");
