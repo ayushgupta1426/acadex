@@ -194,7 +194,7 @@ function renderAuth() {
         <button type="submit" class="btn btn-navy" id="authSubmitBtn">Continue with Email 2FA</button>
       </form>
       <p class="muted-xs" style="margin-top:1rem;text-align:center;">
-        Admin Login: <code>admin@acadex.edu</code> / <code>Admin@123</code>
+        Protected by Email Two-Factor Authentication.
       </p>
     </div>
   `;
