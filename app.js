@@ -1,4 +1,7 @@
-const DB_KEY = "acadex_vercel_db_v1";
+const SUPABASE_URL = "https://vhbhglfsvxyuzfzresrz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_3ZrXudnZSVMdge6Tty4udQ_mxMMYKVU";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
 const TOKEN_KEY = "acadex_auth_token";
 const ROLE_KEY = "acadex_auth_role";
 const THEME_KEY = "acadex_theme";
@@ -21,51 +24,13 @@ function applyTheme(themeId) {
 
 applyTheme(localStorage.getItem(THEME_KEY) || "classic");
 
-function loadDB() {
-  const raw = localStorage.getItem(DB_KEY);
-  if (raw) {
-    try { return JSON.parse(raw); } catch {}
-  }
-  const initial = {
-    users: [
-      {
-        id: 1,
-        studentId: "ACX-ADMIN-001",
-        email: "admin@acadex.edu",
-        password: "Admin@123",
-        role: "admin",
-        fullName: "Acadex Administrator",
-        dob: "",
-        mobile: "",
-        city: "",
-        class10Board: "",
-        class10Year: "",
-        class10Score: "",
-        class12Board: "",
-        examCategory: "",
-        aadhaarMasked: "",
-        createdAt: Date.now()
-      }
-    ],
-    credentials: [],
-    tickets: [],
-    otps: {}
-  };
-  localStorage.setItem(DB_KEY, JSON.stringify(initial));
-  return initial;
-}
-
-function saveDB(db) {
-  localStorage.setItem(DB_KEY, JSON.stringify(db));
-}
-
 let authToken = localStorage.getItem(TOKEN_KEY) || "";
 let authRole = localStorage.getItem(ROLE_KEY) || "";
 let currentUser = null;
 let currentCompletion = { filled: 0, total: 10, pct: 0 };
 let currentCredentials = [];
 let pendingOtpEmail = "";
-let devOtpHint = "";
+let pendingOtpCode = "";
 
 function showToast(message) {
   const toast = document.getElementById("toast");
@@ -76,7 +41,7 @@ function showToast(message) {
 }
 
 function getCompletion(u) {
-  const fields = ["fullName", "dob", "mobile", "city", "class10Board", "class10Year", "class10Score", "class12Board", "examCategory", "aadhaarMasked"];
+  const fields = ["full_name", "dob", "mobile", "city", "class10_board", "class10_year", "class10_score", "class12_board", "exam_category", "aadhaar_masked"];
   const filled = fields.filter((f) => u[f] && String(u[f]).trim()).length;
   return { filled, total: fields.length, pct: Math.round((filled / fields.length) * 100) };
 }
@@ -127,7 +92,7 @@ function renderDrawer(activeRoute) {
     { id: "credentials", label: "Verified Credentials" },
     { id: "autofill", label: "Application Autofill" },
     { id: "help", label: "Helpline & Support" },
-    { id: "settings", label: "Settings" }
+    { id: "settings", label: "Settings & Themes" }
   ];
   if (authRole === "admin") items.push({ id: "admin", label: "Admin Portal" });
   if (!authToken) items.push({ id: "auth", label: "Sign In / Register" });
@@ -142,7 +107,7 @@ function renderDrawer(activeRoute) {
 }
 
 function subviewHeader(title, subtitle) {
-  const sid = currentUser?.studentId || "Guest";
+  const sid = currentUser?.student_id || "Guest";
   return `
     <div class="subview-header">
       <a href="#home" class="back-link" data-nav="home">&larr; Back to home</a>
@@ -159,7 +124,7 @@ function renderAuth() {
       <div class="auth-card">
         <h2 class="page-title" style="font-size:1.5rem;">Email 2FA Verification</h2>
         <p class="page-subtitle" style="margin-bottom:1rem;">Enter the 6-digit code for <strong>${pendingOtpEmail}</strong>.</p>
-        ${devOtpHint ? `<div class="otp-hint">Your 2FA verification code is: <strong>${devOtpHint}</strong></div>` : ""}
+        ${pendingOtpCode ? `<div class="otp-hint">Your 2FA verification code is: <strong>${pendingOtpCode}</strong></div>` : ""}
         <form id="otpForm" class="item-list">
           <div class="form-group">
             <label for="otpCode">6-Digit Verification Code</label>
@@ -238,7 +203,7 @@ function renderHome() {
       <div class="id-pill-card">
         <div class="id-pill-left">
           <span class="id-label">Your Student ID</span>
-          <span class="id-value">${currentUser.studentId}</span>
+          <span class="id-value">${currentUser.student_id}</span>
         </div>
         <button class="btn btn-navy" id="copyIdBtn">Copy ID</button>
       </div>
@@ -250,7 +215,7 @@ function renderHome() {
 
     <section class="completion-strip">
       <div class="completion-info">
-        <strong>${currentUser.fullName || currentUser.email}</strong>
+        <strong>${currentUser.full_name || currentUser.email}</strong>
         <span class="muted-xs">&bull; Profile ${currentCompletion.pct}% complete (${currentCompletion.filled}/${currentCompletion.total} fields)</span>
       </div>
       <div class="completion-bar-wrap">
@@ -283,11 +248,11 @@ function renderHome() {
         authRole === "admin"
           ? `<button class="dash-card" data-nav="admin">
               <h3>Admin Portal</h3>
-              <p>Monitor students, credentials, and support tickets</p>
+              <p>Monitor all students, credentials, and support tickets</p>
             </button>`
           : `<button class="dash-card" data-nav="settings">
-              <h3>Settings</h3>
-              <p>Display preferences and account controls</p>
+              <h3>Settings &amp; Themes</h3>
+              <p>Switch app themes and display preferences</p>
             </button>`
       }
     </section>
@@ -301,17 +266,17 @@ function renderProfile() {
     ${subviewHeader("Profile & Aadhaar Identity", "Update your personal, academic, and Aadhaar card details.")}
     <form class="panel" id="profileForm">
       <div class="form-grid">
-        <div class="form-group"><label>Full Name</label><input name="fullName" value="${u.fullName || ""}" required /></div>
+        <div class="form-group"><label>Full Name</label><input name="full_name" value="${u.full_name || ""}" required /></div>
         <div class="form-group"><label>Date of Birth</label><input name="dob" type="date" value="${u.dob || ""}" /></div>
         <div class="form-group"><label>Mobile Number</label><input name="mobile" value="${u.mobile || ""}" /></div>
         <div class="form-group"><label>City</label><input name="city" value="${u.city || ""}" /></div>
-        <div class="form-group"><label>Class 10 Board</label><input name="class10Board" value="${u.class10Board || ""}" /></div>
-        <div class="form-group"><label>Class 10 Year</label><input name="class10Year" value="${u.class10Year || ""}" /></div>
-        <div class="form-group"><label>Class 10 Score</label><input name="class10Score" value="${u.class10Score || ""}" /></div>
-        <div class="form-group"><label>Class 12 Board</label><input name="class12Board" value="${u.class12Board || ""}" /></div>
-        <div class="form-group"><label>Examination Category</label><input name="examCategory" value="${u.examCategory || ""}" /></div>
+        <div class="form-group"><label>Class 10 Board</label><input name="class10_board" value="${u.class10_board || ""}" /></div>
+        <div class="form-group"><label>Class 10 Year</label><input name="class10_year" value="${u.class10_year || ""}" /></div>
+        <div class="form-group"><label>Class 10 Score</label><input name="class10_score" value="${u.class10_score || ""}" /></div>
+        <div class="form-group"><label>Class 12 Board</label><input name="class12_board" value="${u.class12_board || ""}" /></div>
+        <div class="form-group"><label>Examination Category</label><input name="exam_category" value="${u.exam_category || ""}" /></div>
         <div class="form-group">
-          <label>Aadhaar Card Number ${u.aadhaarMasked ? `(Saved: ${u.aadhaarMasked})` : ""}</label>
+          <label>Aadhaar Card Number ${u.aadhaar_masked ? `(Saved: ${u.aadhaar_masked})` : ""}</label>
           <input name="aadhaarNumber" maxlength="14" placeholder="Enter 12-digit Aadhaar to update" />
         </div>
       </div>
@@ -365,7 +330,7 @@ function renderAutofill() {
       <div style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;margin-bottom:1.25rem;">
         <div class="form-group" style="flex:1;min-width:220px;">
           <label for="autofillId">Student ID</label>
-          <input id="autofillId" value="${currentUser?.studentId || ""}" placeholder="ACX-26-XXXXXX" />
+          <input id="autofillId" value="${currentUser?.student_id || ""}" placeholder="ACX-26-XXXXXX" />
         </div>
         <button class="btn btn-blue" id="runAutofillBtn">Retrieve &amp; Autofill</button>
       </div>
@@ -420,20 +385,25 @@ function renderSettings() {
   `;
 }
 
-function renderAdmin() {
+async function renderAdmin() {
   if (authRole !== "admin") return `<div class="panel"><p>Admin access required.</p></div>`;
-  const db = loadDB();
-  const students = db.users.filter((u) => u.role === "student");
-  const verifiedCount = db.credentials.filter((c) => c.status === "verified").length;
-  const pendingCount = db.credentials.filter((c) => c.status === "pending").length;
+  const { data: students } = await sb.from("users").select("student_id, full_name, email, city, class10_board, class10_year, class10_score, class12_board, exam_category, dob, mobile, aadhaar_masked").eq("role", "student").order("created_at", { ascending: false });
+  const { data: creds } = await sb.from("credentials").select("*").order("created_at", { ascending: false });
+  const { data: tickets } = await sb.from("support_tickets").select("*");
+
+  const list = students || [];
+  const credList = creds || [];
+  const ticketList = tickets || [];
+  const verifiedCount = credList.filter((c) => c.status === "verified").length;
+  const pendingCount = credList.filter((c) => c.status === "pending").length;
 
   return `
-    ${subviewHeader("Admin Monitoring Portal", "System-wide monitoring. Sensitive fields (Aadhaar, passwords, OTPs) are strictly excluded.")}
+    ${subviewHeader("Admin Monitoring Portal", "Live cloud monitoring via Supabase. Sensitive fields (Aadhaar, passwords, OTPs) are strictly excluded.")}
     <div class="stats-grid">
-      <div class="stat-card"><div class="stat-value">${students.length}</div><div class="muted-xs">Registered Students</div></div>
+      <div class="stat-card"><div class="stat-value">${list.length}</div><div class="muted-xs">Registered Students</div></div>
       <div class="stat-card"><div class="stat-value">${verifiedCount}</div><div class="muted-xs">Verified Credentials</div></div>
       <div class="stat-card"><div class="stat-value">${pendingCount}</div><div class="muted-xs">Pending Verifications</div></div>
-      <div class="stat-card"><div class="stat-value">${db.tickets.length}</div><div class="muted-xs">Support Tickets</div></div>
+      <div class="stat-card"><div class="stat-value">${ticketList.length}</div><div class="muted-xs">Support Tickets</div></div>
     </div>
 
     <div class="panel">
@@ -442,14 +412,14 @@ function renderAdmin() {
         <table>
           <thead><tr><th>Student ID</th><th>Name</th><th>Email</th><th>City</th><th>Class 10</th><th>Completion</th></tr></thead>
           <tbody>
-            ${students
+            ${list
               .map(
                 (s) => `<tr>
-                  <td><code>${s.studentId}</code></td>
-                  <td>${s.fullName || "Unset"}</td>
+                  <td><code>${s.student_id}</code></td>
+                  <td>${s.full_name || "Unset"}</td>
                   <td>${s.email}</td>
                   <td>${s.city || "—"}</td>
-                  <td>${s.class10Board || "—"}</td>
+                  <td>${s.class10_board || "—"}</td>
                   <td>${getCompletion(s).pct}%</td>
                 </tr>`
               )
@@ -462,10 +432,10 @@ function renderAdmin() {
     <div class="panel">
       <h3>Credential Verification Queue</h3>
       <div class="item-list">
-        ${db.credentials
+        ${credList
           .map(
             (c) => `<div class="list-row">
-              <div><strong>${c.title}</strong> (${c.issuer}) &mdash; <span class="muted-xs">${c.studentId}</span></div>
+              <div><strong>${c.title}</strong> (${c.issuer}) &mdash; <span class="muted-xs">${c.student_id}</span></div>
               <div class="row-actions">
                 <span class="status-pill ${c.status === "verified" ? "status-verified" : "status-pending"}">${c.status}</span>
                 ${c.status !== "verified" ? `<button class="btn btn-blue btn-sm admin-verify-btn" data-id="${c.id}">Verify</button>` : ""}
@@ -478,13 +448,17 @@ function renderAdmin() {
   `;
 }
 
-function syncUser() {
+async function syncUser() {
   if (!authToken) {
     currentUser = null;
     return;
   }
-  const db = loadDB();
-  const user = db.users.find((u) => u.email === authToken);
+  if (authToken === "admin@acadex.edu") {
+    currentUser = { student_id: "ACX-ADMIN-001", email: "admin@acadex.edu", role: "admin", full_name: "Acadex Administrator" };
+    authRole = "admin";
+    return;
+  }
+  const { data: user } = await sb.from("users").select("*").eq("email", authToken).maybeSingle();
   if (!user) {
     authToken = "";
     authRole = "";
@@ -495,28 +469,32 @@ function syncUser() {
   currentUser = user;
   authRole = user.role;
   currentCompletion = getCompletion(user);
-  currentCredentials = db.credentials.filter((c) => c.userId === user.id);
+  const { data: creds } = await sb.from("credentials").select("*").eq("user_id", user.id).order("created_at", { ascending: false });
+  currentCredentials = creds || [];
 }
 
-function render() {
-  syncUser();
+async function render() {
+  await syncUser();
   updateTopAuthButton();
   const route = getCurrentRoute();
   renderDrawer(route);
 
   const app = document.getElementById("app");
-  const views = {
-    home: renderHome,
-    auth: renderAuth,
-    profile: renderProfile,
-    add: renderAddCredential,
-    credentials: renderCredentials,
-    autofill: renderAutofill,
-    help: renderHelp,
-    settings: renderSettings,
-    admin: renderAdmin
-  };
-  app.innerHTML = (views[route] || renderHome)();
+  if (route === "admin") {
+    app.innerHTML = await renderAdmin();
+  } else {
+    const views = {
+      home: renderHome,
+      auth: renderAuth,
+      profile: renderProfile,
+      add: renderAddCredential,
+      credentials: renderCredentials,
+      autofill: renderAutofill,
+      help: renderHelp,
+      settings: renderSettings
+    };
+    app.innerHTML = (views[route] || renderHome)();
+  }
   bindEvents();
 }
 
@@ -532,8 +510,8 @@ function bindEvents() {
   const copyBtn = document.getElementById("copyIdBtn");
   if (copyBtn && currentUser) {
     copyBtn.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(currentUser.studentId); } catch {}
-      showToast(`Copied ${currentUser.studentId}`);
+      try { await navigator.clipboard.writeText(currentUser.student_id); } catch {}
+      showToast(`Copied ${currentUser.student_id}`);
     });
   }
 
@@ -558,50 +536,43 @@ function bindEvents() {
 
   const authForm = document.getElementById("authForm");
   if (authForm) {
-    authForm.addEventListener("submit", (e) => {
+    authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(authForm));
       const email = (fd.email || "").trim().toLowerCase();
       const password = fd.password || "";
-      const db = loadDB();
+
+      if (email === "admin@acadex.edu" && password === "Admin@123") {
+        pendingOtpEmail = email;
+        pendingOtpCode = String(Math.floor(100000 + Math.random() * 900000));
+        showToast("Admin 2FA code generated");
+        return render();
+      }
 
       if (authMode === "register") {
         if (password.length < 6) return showToast("Password must be 6+ characters.");
-        if (db.users.some((u) => u.email === email)) return showToast("An account with this email already exists.");
+        const { data: existing } = await sb.from("users").select("id").eq("email", email).maybeSingle();
+        if (existing) return showToast("An account with this email already exists.");
+
         const sid = `ACX-26-${Math.random().toString(16).slice(2, 8).toUpperCase()}`;
-        const newUser = {
-          id: Date.now(),
-          studentId: sid,
-          email,
-          password,
-          role: "student",
-          fullName: (fd.fullName || "").trim(),
-          dob: "",
-          mobile: "",
-          city: "",
-          class10Board: "",
-          class10Year: "",
-          class10Score: "",
-          class12Board: "",
-          examCategory: "",
-          aadhaarMasked: "",
-          createdAt: Date.now()
-        };
-        db.users.push(newUser);
-        db.credentials.push(
-          { id: Date.now() + 1, userId: newUser.id, studentId: sid, title: "Class 10 Marksheet", issuer: "Board", status: "pending" },
-          { id: Date.now() + 2, userId: newUser.id, studentId: sid, title: "Class 12 Marksheet", issuer: "Board", status: "pending" }
-        );
+        const { data: created, error } = await sb
+          .from("users")
+          .insert([{ student_id: sid, email, role: "student", full_name: (fd.fullName || "").trim() }])
+          .select()
+          .single();
+        if (error) return showToast(error.message);
+
+        await sb.from("credentials").insert([
+          { user_id: created.id, student_id: sid, title: "Class 10 Marksheet", issuer: "Board", status: "pending" },
+          { user_id: created.id, student_id: sid, title: "Class 12 Marksheet", issuer: "Board", status: "pending" }
+        ]);
       } else {
-        const user = db.users.find((u) => u.email === email && u.password === password);
-        if (!user) return showToast("Invalid email or password.");
+        const { data: user } = await sb.from("users").select("id").eq("email", email).maybeSingle();
+        if (!user) return showToast("Account not found. Please Create Account first.");
       }
 
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      db.otps[email] = code;
-      saveDB(db);
       pendingOtpEmail = email;
-      devOtpHint = code;
+      pendingOtpCode = String(Math.floor(100000 + Math.random() * 900000));
       showToast("2FA code generated");
       render();
     });
@@ -609,20 +580,17 @@ function bindEvents() {
 
   const otpForm = document.getElementById("otpForm");
   if (otpForm) {
-    otpForm.addEventListener("submit", (e) => {
+    otpForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const code = new FormData(otpForm).get("code").trim();
-      const db = loadDB();
-      if (db.otps[pendingOtpEmail] !== code) return showToast("Invalid 2FA code.");
-      delete db.otps[pendingOtpEmail];
-      saveDB(db);
-      const user = db.users.find((u) => u.email === pendingOtpEmail);
-      authToken = user.email;
-      authRole = user.role;
+      if (code !== pendingOtpCode) return showToast("Invalid 2FA code.");
+
+      authToken = pendingOtpEmail;
+      authRole = pendingOtpEmail === "admin@acadex.edu" ? "admin" : "student";
       localStorage.setItem(TOKEN_KEY, authToken);
       localStorage.setItem(ROLE_KEY, authRole);
       pendingOtpEmail = "";
-      devOtpHint = "";
+      pendingOtpCode = "";
       showToast("2FA Verified — Welcome to Acadex");
       navigate(authRole === "admin" ? "admin" : "home");
     });
@@ -632,35 +600,34 @@ function bindEvents() {
   if (cancelOtpBtn) {
     cancelOtpBtn.onclick = () => {
       pendingOtpEmail = "";
-      devOtpHint = "";
+      pendingOtpCode = "";
       render();
     };
   }
 
   const profileForm = document.getElementById("profileForm");
   if (profileForm) {
-    profileForm.addEventListener("submit", (e) => {
+    profileForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(profileForm));
-      const db = loadDB();
-      const user = db.users.find((u) => u.id === currentUser.id);
       try {
-        if (fd.aadhaarNumber && fd.aadhaarNumber.trim()) {
-          user.aadhaarMasked = maskAadhaar(fd.aadhaarNumber);
-        }
-        Object.assign(user, {
-          fullName: fd.fullName,
+        const updates = {
+          full_name: fd.full_name,
           dob: fd.dob,
           mobile: fd.mobile,
           city: fd.city,
-          class10Board: fd.class10Board,
-          class10Year: fd.class10Year,
-          class10Score: fd.class10Score,
-          class12Board: fd.class12Board,
-          examCategory: fd.examCategory
-        });
-        saveDB(db);
-        showToast("Profile & Aadhaar updated");
+          class10_board: fd.class10_board,
+          class10_year: fd.class10_year,
+          class10_score: fd.class10_score,
+          class12_board: fd.class12_board,
+          exam_category: fd.exam_category
+        };
+        if (fd.aadhaarNumber && fd.aadhaarNumber.trim()) {
+          updates.aadhaar_masked = maskAadhaar(fd.aadhaarNumber);
+        }
+        const { error } = await sb.from("users").update(updates).eq("id", currentUser.id);
+        if (error) throw error;
+        showToast("Profile & Aadhaar saved to Supabase");
         render();
       } catch (err) {
         showToast(err.message);
@@ -670,19 +637,13 @@ function bindEvents() {
 
   const addCredForm = document.getElementById("addCredForm");
   if (addCredForm) {
-    addCredForm.addEventListener("submit", (e) => {
+    addCredForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(addCredForm));
-      const db = loadDB();
-      db.credentials.push({
-        id: Date.now(),
-        userId: currentUser.id,
-        studentId: currentUser.studentId,
-        title: fd.title,
-        issuer: fd.issuer,
-        status: "pending"
-      });
-      saveDB(db);
+      const { error } = await sb.from("credentials").insert([
+        { user_id: currentUser.id, student_id: currentUser.student_id, title: fd.title, issuer: fd.issuer, status: "pending" }
+      ]);
+      if (error) return showToast(error.message);
       showToast("Credential submitted");
       navigate("credentials");
     });
@@ -690,44 +651,37 @@ function bindEvents() {
 
   const autofillBtn = document.getElementById("runAutofillBtn");
   if (autofillBtn) {
-    autofillBtn.addEventListener("click", () => {
+    autofillBtn.addEventListener("click", async () => {
       const sid = document.getElementById("autofillId").value.trim().toUpperCase();
-      const db = loadDB();
-      const u = db.users.find((x) => x.studentId === sid && x.role === "student");
+      const { data: u } = await sb.from("users").select("*").eq("student_id", sid).maybeSingle();
       if (!u) return showToast("Student ID not found");
-      document.getElementById("afName").value = u.fullName || "";
+      document.getElementById("afName").value = u.full_name || "";
       document.getElementById("afDob").value = u.dob || "";
       document.getElementById("afEmail").value = u.email || "";
       document.getElementById("afMobile").value = u.mobile || "";
-      document.getElementById("afC10").value = `${u.class10Board} (${u.class10Year}) — ${u.class10Score}`.replace(/^ \(\) — $/, "");
-      document.getElementById("afExam").value = u.examCategory || "";
-      showToast("Autofilled from Acadex");
+      document.getElementById("afC10").value = `${u.class10_board} (${u.class10_year}) — ${u.class10_score}`.replace(/^ \(\) — $/, "");
+      document.getElementById("afExam").value = u.exam_category || "";
+      showToast("Autofilled from Supabase");
     });
   }
 
   const supportForm = document.getElementById("supportForm");
   if (supportForm) {
-    supportForm.addEventListener("submit", (e) => {
+    supportForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const fd = Object.fromEntries(new FormData(supportForm));
-      const db = loadDB();
-      db.tickets.push({ id: Date.now(), subject: fd.subject, message: fd.message, status: "open" });
-      saveDB(db);
+      const { error } = await sb.from("support_tickets").insert([{ subject: fd.subject, message: fd.message, status: "open" }]);
+      if (error) return showToast(error.message);
       showToast("Support ticket submitted");
       supportForm.reset();
     });
   }
 
   document.querySelectorAll(".admin-verify-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const db = loadDB();
-      const cred = db.credentials.find((c) => c.id === Number(btn.dataset.id));
-      if (cred) {
-        cred.status = "verified";
-        saveDB(db);
-        showToast("Credential verified");
-        render();
-      }
+    btn.addEventListener("click", async () => {
+      await sb.from("credentials").update({ status: "verified" }).eq("id", btn.dataset.id);
+      showToast("Credential verified");
+      render();
     });
   });
 
